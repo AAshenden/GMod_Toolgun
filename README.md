@@ -1,33 +1,30 @@
-## Description
-This code is for a gmod toolgun prop
-![A gmod toolgun prop](https://i.imgur.com/dVuvmbS.jpeg)
+![A gmod toolgun prop](ReferenceImages/Main.jpg)
+
+# [Parts List](https://docs.google.com/spreadsheets/d/1MVC14oVv8E3OlCgb4homlW5kT9FFThr87xOLqhTG3c0/edit?usp=sharing)
+
 
 ## Installation
+# Method 1: Flash the image
+Download the [image file](https://drive.google.com/file/d/1ttSQR0jWQZAj8GQv6ZSu39XHWoFTwpZ5/view?usp=sharing) from Google Drive.\
+Flash the image onto the MicroSD with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) or [Win32 Disk Imager](https://sourceforge.net/projects/win32diskimager/).\
+Insert into Raspberry Pi Zero (it will take a while to initialize).
 
-To install all the required libraries run the following in the repositories root
+# Method 2: Build
+Windows: 
+`python -m pip install -r requirements.txt`\
+Linux:
+`sudo python3 -m pip install -r requirements.txt`\
+Create a base flash with [Raspberry Pi Imager](https://www.raspberrypi.com/software/), then import your files using SSH.
 
-# Windows
-```
-python -m pip install -r requirements.txt
-```
-# Linux
-```
-sudo python3 -m pip install -r requirements.txt
-```
-
-## Tool creation guide
-
-# Required tool options:
+# How to make a tool/mode
     name - The name dispalyed on the tool
-
-# Optional tool options:
     sounds - A list of sound filenames that this tool plays
-    sound_order - The oreder in which the sound is played (default is random)
+    sound_order - The order in which the sound is played (default is random)
         can be 'random' or 'selective'
     sound_overlap - Plays sounds over each other when the tool is fired (default is on)
 
     descriptions - A list of tool descriptions to display on the screen after each fire is triggered
-        This will by cycled through and looped, put null if u want to have no description
+        This will by cycled through and looped, put 'null' if u want to have no description
     
     background - The background filename to display behind the toolgun text, image must be 240x320
     
@@ -37,17 +34,3 @@ sudo python3 -m pip install -r requirements.txt
     
     light - If the light at the end of the toolgun should light up when this tool is fired (default is true)
     motor - If the motor should spin when this tool is fired (default is true)
-
-# Example of all:
-{
-    "name": "Paint",
-    "descriptions": [null, "Paint some more stuff"]
-    "sounds": ["sprayer.wav"],
-    "sound_order": "selective",
-    "sound_replay": 0.075,
-    "sound_overlap": false,
-    "background": "background_fix.png"
-    "hold": true,
-    "motor": false,
-    "light": true
-}

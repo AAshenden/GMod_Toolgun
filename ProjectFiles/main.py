@@ -35,11 +35,11 @@ class Tool:
             app: The root application object
             config: The config for the specified tool
         """
+        self._playbacks = []
         self._app = app
         self.config = config
         self._text_y = app.config["text_scroll_y"]
         self._description = None
-        self._playbacks = []
         self._init_timer = None  # Timer used to apply a fade effect to the text
         self._replay_timer = time.time()
 
@@ -59,6 +59,15 @@ class Tool:
 
         self.reset()
         self._loaded = False
+    
+    def _play_sound(self):
+        if not self._sounds:
+            return
+
+        sound = random.choice(self._sounds)
+
+        # Use App's safe audio handler
+        self._app._safe_play(sound)
     
     def reset(self):
         """ Resets all visual attributes of the tool """
@@ -86,16 +95,19 @@ class Tool:
 
         # Title text cache render
         text = self.name
-        font_size = self._app.font.getsize(text)
+        bbox = self._app.font.getbbox(text)
+        font_size = (bbox[2] - bbox[0], bbox[3] - bbox[1])
 
         self._text_cache = Image.new("RGBA", (font_size[0]+5, font_size[1]+5), (0, 0, 0, 0))
         self._text_cache_yellow = Image.new("RGBA", (font_size[0]+5, font_size[1]+5), (0, 0, 0, 0))
         draw = ImageDraw.Draw(self._text_cache)
         draw_yellow = ImageDraw.Draw(self._text_cache_yellow)
-        draw.text((4, 4), text, font=self._app.font, fill=(0, 0, 0))
-        draw.text((0, 0), text, font=self._app.font, fill=(255, 255, 255))
-        draw_yellow.text((4, 4), text, font=self._app.font, fill=(0, 0, 0))
-        draw_yellow.text((0, 0), text, font=self._app.font, fill=(255, 205, 0))
+        y_offset = -bbox[1]
+        draw.text((4, 4 + y_offset), text, font=self._app.font, fill=(0, 0, 0))
+        draw.text((0, 0 + y_offset), text, font=self._app.font, fill=(255, 255, 255))
+        draw_yellow.text((4, 4 + y_offset), text, font=self._app.font, fill=(0, 0, 0))
+        draw_yellow.text((0, 0 + y_offset), text, font=self._app.font, fill=(255, 205, 0))
+
 
         self._background = Image.open(content_relative(self.background))
 
@@ -109,22 +121,7 @@ class Tool:
 
         self._loaded = True
         logging.debug(f"Loaded all tool content")
-    
-    def _play_sound(self):
-        """ Plays the tools sound """
-        sound = None
-        if self.sound_order == "selective":
-            self._sound_selector = (self._sound_selector+1)%len(self.sounds)
-            sound = self._sounds[self._sound_selector]
-        elif self.sound_order == "random":
-            sound = random.choice(self._sounds)
-        
-        if sound:
-            if not self.sound_overlap:
-                self._stop_playbacks()
-            self._playbacks.append(sound.play())
-            self._replay_timer = time.time() + self.sound_replay
-    
+
     def _update_description(self, text:str):
         """ Displays description on the toolgun
         Passing None will hide the text
@@ -136,7 +133,8 @@ class Tool:
             self._description = None
         else:  # Render new description
             width = self._app.screen.width-20
-            text_width = self._app.arial_font.getsize_multiline(text)[0]
+            bbox = self._app.arial_font.getbbox(text)
+            text_width = bbox[2] - bbox[0]
 
             self._description = Image.new("RGB", (width, 30), (238, 240, 200))
             draw = ImageDraw.Draw(self._description)
@@ -239,10 +237,14 @@ class App:
             config: The application config
             simulate: Whether to tell all hardware interfaces to load simulators instead
         """
+        self._playbacks = []
         self.config = config
         self._button_change = False
         self._current_tool = 0
         self._trigger_hold = None
+        self._mode_button_change = False
+        self._mode_hold_time = None
+        self._mode_repeat_interval = 1
         self._was_changing_tool = False  # Used to signify the tool was changed (plays sound)
         self._last_trigger = 0  # Used to time when the last trigger was (useful in switching from hold tools)
         self._sleep_mode = False
@@ -270,9 +272,22 @@ class App:
             if i < self.MAX_TOOLS:
                 self.tools[-1].load_content()
     
+    def _safe_play(self, sound):
+        try:
+            # Clean up finished playbacks
+            self._playbacks = [pb for pb in self._playbacks if pb.is_playing()]
+
+            # Play new sound
+            pb = sound.play()
+            self._playbacks.append(pb)
+
+        except Exception as e:
+            # Prevent crash if device is busy
+            print(f"Audio busy, skipping sound: {e}")
+    
     def play_startup(self):
-        """ Plays the startup sound """
-        self._startup_sound.play()
+        """ Plays startup sound """
+        self._safe_play(self._startup_sound)
     
     def next_tool(self):
         """ Switches to the next tool and plays the switching audio """
@@ -281,7 +296,7 @@ class App:
         self.tools[self._current_tool].reset()
 
         self._was_changing_tool = True
-        self._next_item_sound.play()
+        self._safe_play(self._next_item_sound)
     
     def update(self):
         """ Update method for a single update tick """
@@ -289,6 +304,27 @@ class App:
             self.tools[self._current_tool].render(self.screen)
 
         trigger_down = self.hardware.is_trigger_down()
+        mode_down = self.hardware.is_mode_down()
+
+        if mode_down != self._mode_button_change:
+            self._mode_button_change = mode_down
+            if self._mode_button_change:
+                # Button just pressed
+                self._mode_hold_time = time.time()
+                self.next_tool()
+            else:
+                # Button just released
+                self._mode_hold_time = None
+                if self._was_changing_tool:
+                    self._was_changing_tool = False
+                    self._safe_play(self._equip_item_sound)
+
+        elif mode_down and self._mode_hold_time is not None:
+            # Button is being held → repeat switch
+            if time.time() - self._mode_hold_time >= self._mode_repeat_interval:
+                self._mode_hold_time = time.time()
+                self.next_tool()
+
         if trigger_down != self._button_change:
             self._button_change = trigger_down
             if self._button_change:
@@ -296,9 +332,6 @@ class App:
                 self._trigger_hold = time.time()
             else:
                 self._last_trigger, self._trigger_hold = self._trigger_hold, None
-                if self._was_changing_tool:
-                    self._was_changing_tool = False
-                    self._equip_item_sound.play()
             
             self._sleep_timer = time.time() + self.config["sleep_timeout"]
             if self._sleep_mode:
@@ -307,17 +340,6 @@ class App:
                 if not self.screen._is_simulated:
                     self.screen.screen.bl_DutyCycle(100)
                 self.screen.set_sleep(False)
-            
-        elif trigger_down and self.tools[self._current_tool].hold and not self._was_changing_tool:  # Holding tool
-            self.tools[self._current_tool].loop()
-            if time.time() - self._last_trigger < 0.5+self.config["tool_change_timeout"] and \
-                time.time() > self._trigger_hold+self.config["tool_change_timeout"]:
-                    self._trigger_hold = time.time()
-                    self.next_tool()
-
-        elif trigger_down and self._trigger_hold is not None and time.time() > self._trigger_hold+self.config["tool_change_timeout"]:  # Next tool
-            self._trigger_hold = time.time()
-            self.next_tool()
         
         if time.time() > self._sleep_timer and not self._sleep_mode:
             logging.info("No user input, entering sleep mode")

@@ -160,6 +160,7 @@ class GPHardware:
             assert hardware_import, "Hardware import has failed, cannot init"
             GPIO.setmode(GPIO.BCM)
             GPIO.setup(self.config["switch_pin"], GPIO.IN, pull_up_down=GPIO.PUD_UP)
+            GPIO.setup(self.config["mode_pin"], GPIO.IN, pull_up_down=GPIO.PUD_UP)
             GPIO.setup(self.config["led_pin"], GPIO.OUT)
             GPIO.setup(self.config["motor_pin"], GPIO.OUT)
     
@@ -215,6 +216,13 @@ class GPHardware:
             if self.config["invert_button"]:
                 return not GPIO.input(self.config["switch_pin"])
             return GPIO.input(self.config["switch_pin"])
+
+    def is_mode_down(self) -> bool:
+        """ Checks if the mode switch button is currently down """
+        if self._simulated:
+            return False
+        return not GPIO.input(self.config["mode_pin"])
+
     
     def update(self):
         """ Refreshed the display """
