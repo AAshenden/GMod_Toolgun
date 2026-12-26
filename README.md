@@ -1,7 +1,9 @@
-![A gmod toolgun prop](ReferenceImages/Main.jpg)
+![Prop Image](ReferenceImages/Main.jpg)
 
 # [Parts List](https://docs.google.com/spreadsheets/d/1MVC14oVv8E3OlCgb4homlW5kT9FFThr87xOLqhTG3c0/edit?usp=sharing)
 
+# Schematic
+![Schematic](ReferenceImages/Schematic.png)
 
 ## Installation
 # Method 1: Flash the image
